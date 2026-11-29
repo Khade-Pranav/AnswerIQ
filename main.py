@@ -17,9 +17,12 @@ sys.path.insert(0, os.path.abspath(os.path.dirname(__file__)))
 from src.evaluator import EvaluatorOrchestrator
 from src.dataset_loader import DatasetLoaderError
 from src.history_manager import HistoryManager
+from src.logging_config import configure_logging
+from time import perf_counter
 
 # Load environment configuration
 load_dotenv()
+logger = configure_logging()
 
 app = Flask(
     __name__,
@@ -35,10 +38,17 @@ history_mgr = HistoryManager()
 
 def get_evaluator() -> EvaluatorOrchestrator:
     global evaluator
-    if evaluator is None:
-        evaluator = EvaluatorOrchestrator.get_instance(data_dir="data")
-    return evaluator
 
+    if evaluator is None:
+        logger.info("Initializing evaluation engine")
+
+        evaluator = EvaluatorOrchestrator.get_instance(
+            data_dir="data"
+        )
+
+        logger.info("Evaluation engine initialized")
+
+    return evaluator
 
 @app.route("/", methods=["GET"])
 def index():
@@ -113,11 +123,22 @@ def evaluate():
         ), 400
 
     try:
+        start_time = perf_counter()
+
+        logger.info("Answer evaluation started")
+
         engine = get_evaluator()
         result = engine.evaluate(
             question=question,
             student_answer=student_answer,
             max_marks=max_marks
+        )
+
+        elapsed = perf_counter() - start_time
+
+        logger.info(
+            "Answer evaluation completed in %.3f seconds",
+            elapsed
         )
 
         # Persist evaluation result to data/history.json
@@ -127,20 +148,25 @@ def evaluate():
         return render_template("results.html", res=result)
 
     except DatasetLoaderError as de:
+        logger.error("Dataset loading failed")
         return render_template(
             "error.html",
             error_title="Dataset Not Found or Corrupted",
             error_message=str(de),
-            error_hint="Ensure that at least one valid .parquet file is placed inside the data/ folder."
+            error_hint="Ensure that at least one valid .parquet file is placed inside the data/ 	folder."
         ), 500
 
     except Exception as e:
+        logger.error(
+            "Evaluation failed: %s",
+            type(e).__name__
+        )
         # Avoid leaking sensitive stack traces or environment variables
         return render_template(
             "error.html",
             error_title="Evaluation Processing Error",
             error_message="An unexpected error occurred during answer evaluation.",
-            error_hint="Please verify that your inputs and local dataset are correctly formatted."
+            error_hint="Please verify that your inputs and local dataset are correctly 				formatted."
         ), 500
 
 
@@ -157,7 +183,7 @@ def view_history(record_id: str):
         ), 404
 
     eval_result = record.get("evaluation_result", {})
-    return render_template("results.html", res=eval_result, from_history=True, record_meta=record)
+    return render_template("results.html", res=eval_result, from_history=True,    record_meta=record)
 
 
 @app.route("/history/clear", methods=["POST"])
