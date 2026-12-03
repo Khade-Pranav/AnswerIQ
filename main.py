@@ -18,6 +18,13 @@ from src.evaluator import EvaluatorOrchestrator
 from src.dataset_loader import DatasetLoaderError
 from src.history_manager import HistoryManager
 from src.logging_config import configure_logging
+from src.validators import (
+    validate_question,
+    validate_student_answer,
+    validate_max_marks,
+    MAX_QUESTION_LENGTH,
+    MAX_ANSWER_LENGTH
+)
 from time import perf_counter
 
 # Load environment configuration
@@ -68,59 +75,26 @@ def evaluate():
     all_history = history_mgr.load_all()
 
     # Server-Side Input Validation
-    if not question:
-        return render_template(
-            "index.html",
-            error_message="Question field cannot be empty. Please provide a computer networking question.",
-            prefill_question=question,
-            prefill_student_answer=student_answer,
-            prefill_max_marks=max_marks_raw or "5.0",
-            history=all_history
-        ), 400
-
-    if not student_answer:
-        return render_template(
-            "index.html",
-            error_message="Student answer cannot be empty. Please enter the student's text to evaluate.",
-            prefill_question=question,
-            prefill_student_answer=student_answer,
-            prefill_max_marks=max_marks_raw or "5.0",
-            history=all_history
-        ), 400
-
-    if len(question) > 2000:
-        return render_template(
-            "index.html",
-            error_message="Question is too long (maximum 2,000 characters allowed).",
-            prefill_question=question[:2000],
-            prefill_student_answer=student_answer,
-            prefill_max_marks=max_marks_raw,
-            history=all_history
-        ), 400
-
-    if len(student_answer) > 8000:
-        return render_template(
-            "index.html",
-            error_message="Student answer is too long (maximum 8,000 characters allowed).",
-            prefill_question=question,
-            prefill_student_answer=student_answer[:8000],
-            prefill_max_marks=max_marks_raw,
-            history=all_history
-        ), 400
-
+    
+    # Server-Side Input Validation
     try:
-        max_marks = float(max_marks_raw)
-        if max_marks <= 0 or max_marks > 100:
-            raise ValueError()
-    except (ValueError, TypeError):
+        question = validate_question(question)
+        student_answer = validate_student_answer(student_answer)
+        max_marks = validate_max_marks(max_marks_raw)
+
+    except ValueError as error:
+        logger.warning("Invalid evaluation submission rejected")
+
         return render_template(
             "index.html",
-            error_message="Maximum marks must be a valid positive number between 1 and 100.",
-            prefill_question=question,
-            prefill_student_answer=student_answer,
-            prefill_max_marks="5.0",
+            error_message=str(error),
+            prefill_question=question[:MAX_QUESTION_LENGTH],
+            prefill_student_answer=student_answer[:MAX_ANSWER_LENGTH],
+            prefill_max_marks=max_marks_raw or "5.0",
             history=all_history
         ), 400
+
+
 
     try:
         start_time = perf_counter()
