@@ -8,6 +8,7 @@ import json
 import time
 from datetime import datetime
 from typing import List, Dict, Any, Optional
+from src.exceptions import HistoryReadError, HistoryWriteError
 
 HISTORY_FILE = os.path.join("data", "history.json")
 
@@ -18,24 +19,52 @@ class HistoryManager:
         self._ensure_file_exists()
 
     def _ensure_file_exists(self):
-        os.makedirs(os.path.dirname(self.file_path), exist_ok=True)
-        if not os.path.exists(self.file_path):
-            with open(self.file_path, "w", encoding="utf-8") as f:
-                json.dump([], f, indent=2)
+        """Ensure that the history storage file exists."""
+
+        try:
+            directory = os.path.dirname(self.file_path)
+
+            if directory:
+                os.makedirs(directory, exist_ok=True)
+
+            if not os.path.exists(self.file_path):
+                with open(self.file_path, "w", encoding="utf-8") as f:
+                    json.dump([], f, indent=2)
+
+        except OSError as error:
+            raise HistoryWriteError(
+                "Unable to initialize evaluation history."
+            ) from error
 
     def load_all(self) -> List[Dict[str, Any]]:
         """Loads all history records, newest first."""
+
         self._ensure_file_exists()
+
         try:
             with open(self.file_path, "r", encoding="utf-8") as f:
                 data = json.load(f)
-                if isinstance(data, list):
-                    # Sort descending by timestamp
-                    return sorted(data, key=lambda x: x.get("timestamp_epoch", 0), reverse=True)
-                return []
-        except Exception as e:
-            print(f"[HistoryManager] Error reading {self.file_path}: {e}")
-            return []
+
+            if not isinstance(data, list):
+                raise HistoryReadError(
+                    "Invalid history file structure."
+                )
+
+            if any(not isinstance(record, dict) for record in data):
+                raise HistoryReadError(
+                    "Invalid evaluation history record."
+                )
+
+            return sorted(
+                data,
+                key=lambda x: float(x.get("timestamp_epoch", 0)),
+                reverse=True
+            )
+
+        except (OSError, ValueError, TypeError) as error:
+            raise HistoryReadError(
+                "Unable to read evaluation history."
+            ) from error
 
     def get_by_id(self, record_id: str) -> Optional[Dict[str, Any]]:
         """Finds a specific evaluation record by ID."""
@@ -77,20 +106,31 @@ class HistoryManager:
         if len(records) > 100:
             records = records[:100]
 
-        try:
-            with open(self.file_path, "w", encoding="utf-8") as f:
-                json.dump(records, f, indent=2, ensure_ascii=False)
-        except Exception as e:
-            print(f"[HistoryManager] Error writing to {self.file_path}: {e}")
+        self._write_records(records)
 
         return record_id
+    def _write_records(self, records):
+        """Serialize and persist history records."""
+
+        try:
+            payload = json.dumps(
+                records,
+                indent=2,
+                ensure_ascii=False,
+                allow_nan=False
+            )
+
+            with open(self.file_path, "w", encoding="utf-8") as f:
+                f.write(payload)
+
+        except (OSError, ValueError, TypeError) as error:
+            raise HistoryWriteError(
+                "Unable to save evaluation history."
+            ) from error    
 
     def clear_all(self) -> bool:
         """Clears all history entries."""
-        try:
-            with open(self.file_path, "w", encoding="utf-8") as f:
-                json.dump([], f, indent=2)
-            return True
-        except Exception as e:
-            print(f"[HistoryManager] Error clearing history: {e}")
-            return False
+        
+
+        self._write_records([])
+        return True

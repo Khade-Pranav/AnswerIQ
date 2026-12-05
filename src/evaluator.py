@@ -5,6 +5,7 @@ semantic similarity scoring, rubric calculation, and feedback generation.
 """
 
 import os
+import logging
 from typing import Dict, Any, Optional, List
 
 from src.dataset_loader import DatasetLoader, DatasetRecord, DatasetLoaderError
@@ -21,7 +22,7 @@ from src.semantic_matcher import SemanticMatcher
 from src.rubric_scorer import RubricScorer, RubricScoreResult
 from src.feedback_generator import FeedbackGenerator, FeedbackResult
 
-
+logger = logging.getLogger("AnswerIQ.evaluator")
 class EvaluatorOrchestrator:
     _instance = None
 
@@ -55,14 +56,20 @@ class EvaluatorOrchestrator:
                 top_k=int(os.getenv("MAX_RETRIEVAL_RESULTS", "4"))
             )
         except DatasetLoaderError as e:
-            print(f"[EvaluatorOrchestrator] Dataset initialization warning: {e}")
+            logger.warning(
+             "Dataset initialization failed: %s",
+             type(e).__name__
+              )
             self.records = []
             self.retriever = None
 
         try:
             self.reference_generator = GeminiReferenceGenerator()
         except GeminiConfigError as e:
-            print(f"[EvaluatorOrchestrator] Notice: Gemini API not configured ({e}). Direct dataset fallback will be active.")
+            logger.warning(
+             "AI reference generator unavailable; "
+             "dataset fallback enabled"
+               )
             self.reference_generator = None
 
     def _direct_dataset_reference_fallback(
@@ -182,7 +189,11 @@ class EvaluatorOrchestrator:
                         max_marks=max_m
                     )
                 except GeminiError as ge:
-                    print(f"[Evaluator] Gemini call failed ({ge}), using dataset fallback.")
+                    logger.warning(
+                     "AI reference generation failed (%s); "
+                     "using dataset fallback",
+                     type(ge).__name__
+                      )
                     ref_result = self._direct_dataset_reference_fallback(q_clean, retrieval_result, max_m)
             else:
                 ref_result = self._direct_dataset_reference_fallback(q_clean, retrieval_result, max_m)

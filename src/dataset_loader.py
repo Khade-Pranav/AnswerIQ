@@ -8,7 +8,8 @@ import glob
 from dataclasses import dataclass, field
 from typing import List, Optional, Dict, Any
 import pandas as pd
-
+import logging
+logger = logging.getLogger("AnswerIQ.dataset")
 
 @dataclass
 class DatasetRecord:
@@ -83,7 +84,11 @@ class DatasetLoader:
                 df = pd.read_parquet(file_path)
             except Exception as e:
                 # Log or handle corrupted file without crashing entire loader
-                print(f"[DatasetLoader] Warning: Failed to read {file_name}: {e}")
+                logger.warning(
+                  "Failed to read dataset %s (%s)",
+                  file_name,
+                  type(e).__name__
+                    )
                 continue
 
             if df.empty:

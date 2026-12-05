@@ -7,6 +7,7 @@ import os
 import sys
 import webbrowser
 import threading
+import logging
 from typing import Optional
 from flask import Flask, render_template, request, redirect, url_for, flash, jsonify
 from dotenv import load_dotenv
@@ -18,6 +19,7 @@ from src.evaluator import EvaluatorOrchestrator
 from src.dataset_loader import DatasetLoaderError
 from src.history_manager import HistoryManager
 from src.logging_config import configure_logging
+from src.exceptions import HistoryError
 from src.validators import (
     validate_question,
     validate_student_answer,
@@ -81,7 +83,8 @@ def evaluate():
         question = validate_question(question)
         student_answer = validate_student_answer(student_answer)
         max_marks = validate_max_marks(max_marks_raw)
-
+    except HistoryError:
+        raise
     except ValueError as error:
         logger.warning("Invalid evaluation submission rejected")
 
@@ -126,14 +129,15 @@ def evaluate():
         return render_template(
             "error.html",
             error_title="Dataset Not Found or Corrupted",
-            error_message=str(de),
+            error_message="The local evaluation dataset could not be loaded.",
             error_hint="Ensure that at least one valid .parquet file is placed inside the data/ 	folder."
         ), 500
 
     except Exception as e:
         logger.error(
             "Evaluation failed: %s",
-            type(e).__name__
+            type(e).__name__,
+            exc_info=logger.isEnabledFor(logging.DEBUG)
         )
         # Avoid leaking sensitive stack traces or environment variables
         return render_template(
@@ -166,7 +170,26 @@ def clear_history():
     history_mgr.clear_all()
     return redirect(url_for("index", tab="history"))
 
+@app.errorhandler(HistoryError)
+def handle_history_error(error):
+    """Handle evaluation history persistence failures."""
 
+    logger.error(
+        "History operation failed: %s",
+        type(error).__name__
+    )
+
+    return render_template(
+        "error.html",
+        error_title="History Storage Error",
+        error_message=(
+            "The evaluation history could not be accessed "
+            "or saved."
+        ),
+        error_hint=(
+            "Check the history file and storage permissions."
+        )
+    ), 500
 @app.errorhandler(400)
 def handle_bad_request(e):
     return render_template(
