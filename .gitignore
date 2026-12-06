@@ -62,3 +62,18 @@ venv/
 # Python cache
 __pycache__/
 *.pyc
+
+# Private environment configuration
+.env
+env
+.env.*
+!.env.example
+
+# Local datasets
+*.parquet
+
+# Private evaluation history
+data/history.json
+
+# Private credentials
+secrets/
