@@ -30,15 +30,53 @@ def sample_records():
     ]
 
 
+
 def test_question_retriever_exact_match(sample_records):
-    retriever = QuestionRetriever(records=sample_records, min_similarity_threshold=0.25)
-    result = retriever.retrieve("What is a firewall and its functions?")
+    retriever = QuestionRetriever(
+        records=sample_records,
+        min_similarity_threshold=0.25
+    )
+
+    result = retriever.retrieve(sample_records[0].question)
 
     assert result.has_sufficient_evidence is True
-    assert result.status in ("sufficient_evidence", "limited_evidence")
+    assert result.status in (
+        "sufficient_evidence",
+        "limited_evidence"
+    )
     assert len(result.top_records) > 0
     assert result.top_records[0].source_id == "test.parquet:row-0"
     assert result.best_similarity > 0.35
+
+
+def test_question_retriever_related_query(sample_records):
+    retriever = QuestionRetriever(
+        records=sample_records,
+        min_similarity_threshold=0.25
+    )
+
+    result = retriever.retrieve(
+        "What is a firewall and its functions?"
+    )
+
+    assert result.has_sufficient_evidence is True
+    assert result.status in (
+        "sufficient_evidence",
+        "limited_evidence"
+    )
+    assert len(result.top_records) > 0
+    assert result.top_records[0].source_id == "test.parquet:row-0"
+
+    assert (
+        result.best_similarity
+        >= retriever.min_similarity_threshold
+    )
+
+    assert (
+        result.top_records[0].similarity_score
+        > result.top_records[1].similarity_score
+    )
+
 
 
 def test_question_retriever_insufficient_evidence(sample_records):

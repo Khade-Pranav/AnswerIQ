@@ -2,7 +2,7 @@
 Unit tests for EvaluatorOrchestrator and end-to-end evaluation flow.
 Includes mocks for Gemini API calls to ensure reproducible unit testing without network calls.
 """
-
+from src.dataset_loader import DatasetLoader, DatasetRecord
 from unittest.mock import MagicMock, patch
 import pytest
 from src.evaluator import EvaluatorOrchestrator
@@ -15,9 +15,55 @@ from src.ai_reference_generator import (
 )
 
 
+
+
 @pytest.fixture
 def orchestrator():
-    return EvaluatorOrchestrator(data_dir="data")
+    """Create an evaluator with controlled test dependencies."""
+
+    records = [
+        DatasetRecord(
+            source_id="test_networking.parquet:row-0",
+            source_file="test_networking.parquet",
+            row_index=0,
+            question=(
+                "What is a firewall and what are its "
+                "primary types and functions in network security?"
+            ),
+            answer=(
+                "A firewall monitors and filters network traffic "
+                "based on predetermined security rules."
+            ),
+            expected_concepts=(
+                "Monitors and filters network traffic;"
+                "Operates based on predetermined security rules"
+            ),
+            keywords="firewall, filter, traffic, security rules"
+        ),
+        DatasetRecord(
+            source_id="test_networking.parquet:row-1",
+            source_file="test_networking.parquet",
+            row_index=1,
+            question="What is DNS?",
+            answer="DNS translates domain names into IP addresses.",
+            keywords="DNS, domain names, IP addresses"
+        )
+    ]
+
+    with patch.object(
+        DatasetLoader,
+        "load_dataset",
+        return_value=records
+    ), patch(
+        "src.evaluator.GeminiReferenceGenerator"
+    ) as mock_generator:
+
+        engine = EvaluatorOrchestrator(data_dir="data")
+
+        engine.reference_generator = mock_generator.return_value
+
+        yield engine
+
 
 
 def test_evaluator_insufficient_evidence_question(orchestrator):
@@ -60,10 +106,11 @@ def test_evaluator_valid_networking_question_with_mocked_gemini(orchestrator):
     )
 
     with patch.object(
-        GeminiReferenceGenerator,
+        orchestrator.reference_generator,
         "generate_reference_and_rubric",
         return_value=mock_gemini_result
-    ):
+    ) as mock_generate:
+            
         question = "What is a firewall and what are its primary types and functions in network security?"
         student_answer = (
             "A firewall is a security barrier that monitors and filters incoming and outgoing network traffic. "
@@ -75,7 +122,7 @@ def test_evaluator_valid_networking_question_with_mocked_gemini(orchestrator):
             student_answer=student_answer,
             max_marks=5.0
         )
-
+        mock_generate.assert_called_once()
         assert res["status"] == "sufficient_evidence"
         assert res["awarded_marks"] >= 3.5  # High score for accurate answer
         assert res["max_marks"] == 5.0
@@ -88,19 +135,21 @@ def test_evaluator_valid_networking_question_with_mocked_gemini(orchestrator):
 def test_evaluator_gemini_failure_fallback(orchestrator):
     # Test that if Gemini raises an API error or timeout, direct dataset extraction fallback takes over seamlessly
     with patch.object(
-        GeminiReferenceGenerator,
+        orchestrator.reference_generator,
         "generate_reference_and_rubric",
-        side_effect=GeminiAPIError("API rate limit or connection timeout")
-    ):
+        side_effect=GeminiAPIError(
+        "API rate limit or connection timeout"
+        )
+    ) as mock_generate:
         question = "What is a firewall and what are its primary types and functions in network security?"
         student_answer = "A firewall filters packets based on security rules."
-
+        
         res = orchestrator.evaluate(
             question=question,
             student_answer=student_answer,
             max_marks=5.0
         )
-
+        mock_generate.assert_called_once()
         # Fallback should succeed without throwing an uncaught exception
         assert res["status"] in ("sufficient_evidence", "limited_evidence")
         assert res["awarded_marks"] > 0.0
