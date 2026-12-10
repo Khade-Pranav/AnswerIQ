@@ -4,7 +4,7 @@ Coordinates dataset retrieval, AI reference generation, keyword matching,
 semantic similarity scoring, rubric calculation, and feedback generation.
 """
 
-import os
+from src.config import Config
 import logging
 from typing import Dict, Any, Optional, List
 
@@ -48,12 +48,12 @@ class EvaluatorOrchestrator:
         """Loads dataset and initializes retriever and AI components."""
         try:
             self.records = self.loader.load_dataset()
-            min_sim = float(os.getenv("RETRIEVAL_MIN_SIMILARITY", "0.25"))
+            min_sim = Config.retrieval_min_similarity()
             self.retriever = QuestionRetriever(
                 records=self.records,
                 min_similarity_threshold=min_sim,
                 limited_similarity_threshold=0.45,
-                top_k=int(os.getenv("MAX_RETRIEVAL_RESULTS", "4"))
+                top_k=Config.max_retrieval_results()
             )
         except DatasetLoaderError as e:
             logger.warning(

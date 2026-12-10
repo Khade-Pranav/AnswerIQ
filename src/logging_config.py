@@ -1,18 +1,17 @@
-
 """Centralized logging configuration for AnswerIQ."""
 
 import logging
-import os
+from src.config import Config
 
 
 def configure_logging():
     """Configure application-wide console logging."""
 
-    level_name = os.getenv("LOG_LEVEL", "INFO").upper()
-    level = getattr(logging, level_name, logging.INFO)
-
-    if not isinstance(level, int):
-        level = logging.INFO
+    level = getattr(
+        logging,
+        Config.log_level(),
+        logging.INFO
+    )
 
     logging.basicConfig(
         level=level,

@@ -3,7 +3,7 @@ Semantic similarity module using sentence-transformers and cosine similarity.
 Includes lazy loading, singleton caching, and robust fallback mechanisms.
 """
 
-import os
+from src.config import Config
 import re
 from typing import List, Dict, Any, Optional
 import numpy as np
@@ -18,7 +18,7 @@ class SemanticMatcher:
     _is_fallback = False
 
     def __init__(self, model_name: str = "sentence-transformers/all-MiniLM-L6-v2"):
-        self.model_name = os.getenv("SEMANTIC_SIMILARITY_MODEL", model_name)
+        self.model_name = Config.semantic_model(model_name)
         self._initialize_model()
 
     @classmethod

@@ -4,19 +4,17 @@ Synthesizes dataset-grounded reference answers, expected concepts, and rubrics
 strictly from retrieved local dataset evidence.
 """
 
-import os
+
 import json
 import re
 from dataclasses import dataclass, field
 from typing import List, Dict, Any, Optional
-from dotenv import load_dotenv
 from google import genai
 from google.genai import types
-
+from src.config import Config
 from src.question_retriever import RetrievedRecord
 
-# Load environment variables from .env
-load_dotenv()
+
 
 
 class GeminiError(Exception):
@@ -59,8 +57,8 @@ class GeminiReferenceResult:
 
 class GeminiReferenceGenerator:
     def __init__(self, api_key: Optional[str] = None, model: Optional[str] = None):
-        self.api_key = api_key or os.getenv("GEMINI_API_KEY", "").strip()
-        self.model = model or os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip()
+        self.api_key = api_key or Config.gemini_api_key()
+        self.model = model or Config.gemini_model()
         self._validate_config()
         self.client = genai.Client(api_key=self.api_key)
 

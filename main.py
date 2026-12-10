@@ -10,11 +10,11 @@ import threading
 import logging
 from typing import Optional
 from flask import Flask, render_template, request, redirect, url_for, flash, jsonify
-from dotenv import load_dotenv
 
 # Ensure the root project directory is on sys.path
 sys.path.insert(0, os.path.abspath(os.path.dirname(__file__)))
 
+from src.config import Config
 from src.evaluator import EvaluatorOrchestrator
 from src.dataset_loader import DatasetLoaderError
 from src.history_manager import HistoryManager
@@ -30,7 +30,7 @@ from src.validators import (
 from time import perf_counter
 
 # Load environment configuration
-load_dotenv()
+
 logger = configure_logging()
 
 app = Flask(
@@ -38,8 +38,7 @@ app = Flask(
     template_folder="templates",
     static_folder="static"
 )
-app.config["SECRET_KEY"] = os.getenv("SECRET_KEY", "answeriq-secret-key-production-change")
-
+app.config["SECRET_KEY"] = Config.secret_key()
 # Global instances (cached in memory)
 evaluator: Optional[EvaluatorOrchestrator] = None
 history_mgr = HistoryManager()
@@ -229,8 +228,8 @@ def open_browser(url: str):
 
 
 def run_app():
-    port = int(os.getenv("FLASK_PORT", "5000"))
-    host = os.getenv("FLASK_HOST", "127.0.0.1")
+    port = Config.flask_port()
+    host = Config.flask_host()
     url = f"http://{host}:{port}"
 
     print("=" * 60)
