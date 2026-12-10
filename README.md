@@ -238,4 +238,57 @@ The repository includes tests for dataset loading, question retrieval, scoring a
 
 ---
 
+## Application Configuration
+
+AnswerIQ uses a centralized configuration module (`src/config.py`) to manage environment variables, default settings, and configuration validation.
+
+### Environment Setup
+
+Copy the provided `.env.example` file to `.env`:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Configure the required settings in the local `.env` file before running the application.
+
+### Configuration Options
+
+| Variable | Default | Description |
+|---|---|---|
+| `FLASK_HOST` | 127.0.0.1 | Application server host |
+| `FLASK_PORT` | 5000 | Application server port |
+| `SECRET_KEY` | Development fallback | Flask session security key |
+| `GEMINI_API_KEY` | Not configured | Optional AI reference generation credentials |
+| `GEMINI_MODEL` | gemini-2.5-flash | AI reference generation model |
+| `RETRIEVAL_MIN_SIMILARITY` | 0.25 | Minimum dataset relevance threshold |
+| `MAX_RETRIEVAL_RESULTS` | 4 | Maximum retrieved dataset records |
+| `SEMANTIC_SIMILARITY_MODEL` | all-MiniLM-L6-v2 | Sentence embedding model |
+| `LOG_LEVEL` | INFO | Application logging verbosity |
+
+Numeric configuration values are validated before use. Invalid values raise descriptive configuration errors.
+
+The application supports dataset-based fallback when AI reference generation is unavailable.
+
+### Security
+
+- Never commit the `.env` file or API credentials.
+- Keep private datasets and evaluation history outside version control.
+- Configure a strong, unique secret key before production deployment.
+- Use `.env.example` as a public configuration template.
+
+### Configuration Testing
+
+Run the configuration-specific test suite:
+
+```bash
+python -m pytest tests/test_config.py -v
+```
+
+Run the complete regression test suite:
+
+```bash
+python -m pytest -q
+```
+
 AnswerIQ combines information retrieval, semantic text analysis and explainable concept-level scoring to support more informative descriptive answer assessment.
