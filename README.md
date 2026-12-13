@@ -290,5 +290,71 @@ Run the complete regression test suite:
 ```bash
 python -m pytest -q
 ```
-
 AnswerIQ combines information retrieval, semantic text analysis and explainable concept-level scoring to support more informative descriptive answer assessment.
+
+
+## Application Health and Readiness Monitoring
+
+AnswerIQ provides lightweight HTTP monitoring endpoints to support application diagnostics, containerization, and cloud deployment.
+
+### Monitoring Endpoints
+
+| Endpoint | Method | Purpose |
+|---|---|---|
+| `/health` | GET | Application liveness check |
+| `/ready` | GET | Evaluation engine readiness check |
+
+### Liveness Check
+
+The `/health` endpoint confirms that the application server is running. It does not require dataset loading or external AI service availability.
+
+Example response:
+
+```json
+{
+    "status": "healthy",
+    "service": "AnswerIQ"
+}
+```
+
+### Readiness Check
+
+The `/ready` endpoint checks whether the evaluation engine has loaded dataset records and initialized its retrieval and semantic matching components.
+
+Example response:
+
+```json
+{
+    "status": "ready",
+    "service": "AnswerIQ",
+    "checks": {
+        "dataset": true,
+        "retriever": true,
+        "semantic_matcher": true
+    }
+}
+```
+
+### HTTP Status Codes
+
+- `200 OK`: Application is healthy or ready.
+- `503 Service Unavailable`: Evaluation engine is not ready.
+
+Readiness checks do not make external AI API requests. Dataset-based fallback remains supported.
+
+Monitoring responses do not expose API credentials, private dataset contents, or internal exception details.
+
+### Local Monitoring
+
+```bash
+curl http://127.0.0.1:5000/health
+curl http://127.0.0.1:5000/ready
+```
+
+### Automated Testing
+
+```bash
+python -m pytest tests/test_health.py -v
+```
+
+These endpoints provide a foundation for future Docker health checks, cloud monitoring, and deployment readiness probes.
