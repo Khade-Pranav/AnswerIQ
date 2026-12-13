@@ -15,6 +15,7 @@ from flask import Flask, render_template, request, redirect, url_for, flash, jso
 sys.path.insert(0, os.path.abspath(os.path.dirname(__file__)))
 
 from src.config import Config
+from src.health import check_evaluator_readiness
 from src.evaluator import EvaluatorOrchestrator
 from src.dataset_loader import DatasetLoaderError
 from src.history_manager import HistoryManager
@@ -66,6 +67,40 @@ def health_check():
         "status": "healthy",
         "service": "AnswerIQ"
     }), 200
+
+
+@app.route("/ready", methods=["GET"])
+def readiness_check():
+    """Check whether the evaluation engine is ready."""
+
+    try:
+        engine = get_evaluator()
+
+        # Retry initialization if the dataset was unavailable.
+        if not engine.records or engine.retriever is None:
+            engine._init_components()
+
+        result = check_evaluator_readiness(engine)
+
+        status_code = (
+            200 if result["status"] == "ready" else 503
+        )
+
+        return jsonify(result), status_code
+
+    except Exception as error:
+        logger.warning(
+            "Readiness check failed: %s",
+            type(error).__name__
+        )
+
+        return jsonify({
+            "status": "not_ready",
+            "service": "AnswerIQ",
+            "reason": "Evaluation engine unavailable"
+        }), 503
+
+
 
 @app.route("/", methods=["GET"])
 def index():
