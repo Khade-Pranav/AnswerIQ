@@ -58,6 +58,15 @@ def get_evaluator() -> EvaluatorOrchestrator:
 
     return evaluator
 
+@app.route("/health", methods=["GET"])
+def health_check():
+    """Lightweight application liveness probe."""
+
+    return jsonify({
+        "status": "healthy",
+        "service": "AnswerIQ"
+    }), 200
+
 @app.route("/", methods=["GET"])
 def index():
     """Renders the main question & answer submission form and loads history."""
