@@ -56,3 +56,52 @@ def valid_submission():
         "student_answer": "TCP is a reliable transport protocol.",
         "max_marks": "5"
     }
+
+@pytest.fixture
+def sample_result():
+    """Return a realistic evaluation result for template rendering."""
+
+    return {
+        "question": "What is TCP?",
+        "student_answer": "TCP is a reliable transport protocol.",
+        "max_marks": 5.0,
+        "awarded_marks": 4.0,
+        "percentage_score": 80.0,
+        "status": "sufficient_evidence",
+        "status_message": "Sufficient dataset evidence.",
+        "scoring_note": "Estimated evaluation score.",
+        "concept_scores": [
+            {
+                "concept": "Reliable data transmission",
+                "semantic_score": 0.8,
+                "matched_keywords": ["TCP", "reliable"],
+                "missing_keywords": ["acknowledgement"],
+                "status": "Partial",
+                "awarded_marks": 4.0,
+                "max_marks": 5.0,
+                "explanation": "Core concept identified.",
+                "evidence_snippet": "reliable transport protocol"
+            }
+        ],
+        "strengths": ["Identified reliable transmission."],
+        "missing_concepts": ["Acknowledgement mechanism."],
+        "potential_errors": [],
+        "recommendations": ["Explain connection establishment."],
+        "reference_answer": "TCP provides reliable data transmission.",
+        "improved_answer": "TCP is a reliable connection-oriented protocol.",
+        "source_files": ["test.parquet"],
+        "retrieval_info": {
+            "searched_records_count": 10,
+            "best_similarity": 0.85,
+            "threshold": 0.25,
+            "top_sources": [
+                {
+                    "source_id": "test.parquet:row-0",
+                    "file": "test.parquet",
+                    "row": 0,
+                    "similarity": 0.85
+                }
+            ]
+        }
+    }
+
