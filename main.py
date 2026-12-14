@@ -126,8 +126,6 @@ def evaluate():
         question = validate_question(question)
         student_answer = validate_student_answer(student_answer)
         max_marks = validate_max_marks(max_marks_raw)
-    except HistoryError:
-        raise
     except ValueError as error:
         logger.warning("Invalid evaluation submission rejected")
 
@@ -166,7 +164,8 @@ def evaluate():
         result["history_id"] = record_id
 
         return render_template("results.html", res=result)
-
+    except HistoryError:
+        raise
     except DatasetLoaderError as de:
         logger.error("Dataset loading failed")
         return render_template(
