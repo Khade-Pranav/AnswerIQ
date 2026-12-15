@@ -69,3 +69,4 @@ def validate_max_marks(raw_marks: str) -> float:
         raise ValueError(error_message)
 
     return marks
+
